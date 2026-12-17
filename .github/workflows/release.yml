@@ -1,64 +1,41 @@
 name: Release
 
-# Ships a new image whenever the "version" field in package.json changes on main.
-# Bump it locally with `npm run release:patch` (or :minor / :major), commit and
-# push to main; this workflow verifies, builds and pushes the image to GHCR,
-# then tags the commit. No version change -> nothing runs.
+# Releases the package.json version when it has no release tag yet.
+#
+# The check is "does tag v<version> exist on origin", never a diff against the
+# previous commit: a push can carry any number of commits, and the bump need
+# not be the last one. Runs on every push to main (the check takes seconds), so
+# a release that failed is retried by the next push or by "Run workflow".
+#
+# Bump with `npm run release:patch` (or :minor / :major), commit, push to main.
 on:
   push:
     branches: [main]
-    # Only wake the workflow when package.json is touched; the version job then
-    # confirms the "version" field actually changed before anything ships.
-    paths:
-      - "package.json"
   workflow_dispatch:
 
+# Runs queue instead of overlapping, so a run always sees the tags of the run
+# before it.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   version:
-    name: Detect version change
+    name: Find unreleased version
     runs-on: ubuntu-latest
     outputs:
-      changed: ${{ steps.check.outputs.changed }}
+      release: ${{ steps.check.outputs.release }}
       version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-        with:
-          # Need the previous commit to diff the version field.
-          fetch-depth: 2
-
       - id: check
-        name: Compare package.json version against previous commit
-        run: |
-          current=$(node -p "require('./package.json').version")
-          echo "version=$current" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$current" >/dev/null 2>&1; then
-            echo "Tag v$current already exists -> nothing to release."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if git cat-file -e HEAD~1:package.json 2>/dev/null; then
-            previous=$(git show HEAD~1:package.json \
-              | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
-          else
-            previous=""
-          fi
-          echo "previous='$previous' current='$current'"
-          if [ "$current" != "$previous" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "Version v$current is not released yet -> release will run."
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Version unchanged -> nothing to release."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
+        name: Is there a release tag for the package.json version?
+        run: sh .github/scripts/release-pending.sh >> "$GITHUB_OUTPUT"
 
   verify:
     name: Lint, typecheck, test
     needs: version
-    if: needs.version.outputs.changed == 'true'
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -68,6 +45,7 @@ jobs:
           cache: npm
       # `npm install`, not `npm ci`: package-lock.json is generated on Windows and
       # can miss Linux-only optional native deps. Mirrors the Dockerfile.
+      - run: sh .github/scripts/release-pending.test.sh
       - run: npm install --no-audit --no-fund
       - run: npm run lint
       - run: npm run typecheck
@@ -77,7 +55,7 @@ jobs:
   release:
     name: Publish image and tag
     needs: [version, verify]
-    if: needs.version.outputs.changed == 'true'
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       # Push the release tag back to the repo.

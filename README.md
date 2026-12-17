@@ -83,7 +83,9 @@ git commit -am "Release x.y.z"
 git push
 ```
 
-When the version changes on `main`, the **Release** workflow lints, typechecks, tests and builds, then pushes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/drumslave-git/dockhand-services-toggler` as `:x.y.z` and `:latest`, and tags the commit `vx.y.z`. A push that does not change the version releases nothing. The workflow can also be run by hand (Actions > Release > Run workflow) to publish a version that has no tag yet.
+On every push to `main`, the **Release** workflow checks whether tag `v<version>` exists on GitHub (`.github/scripts/release-pending.sh`). If it does, nothing else runs. If it doesn't, the workflow lints, typechecks, tests and builds, pushes a multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/drumslave-git/dockhand-services-toggler` as `:x.y.z` and `:latest`, and then tags the commit `vx.y.z`.
+
+The tag, not the previous commit, decides what is released: a push may contain any number of commits, with the bump anywhere among them. A release that failed leaves no tag and is retried by the next push, or by hand (Actions > Release > Run workflow).
 
 The image is pushed with the repository's `GITHUB_TOKEN`; no secrets are needed. After the first release, the GHCR package is private by default: make it public under the package settings on GitHub if hosts should pull it without logging in.
 
