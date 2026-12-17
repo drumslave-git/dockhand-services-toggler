@@ -1,0 +1,23 @@
+# Rebuilt inside the image
+node_modules
+dist
+coverage
+
+# VCS / tooling
+.git
+.github
+.gitignore
+.idea
+.vscode
+.codegraph
+.claude
+
+# Secrets / local env (compose provides env at runtime)
+.env
+.env.*
+!.env.example
+
+# Local data / artifacts
+data
+*.log
+*.md
