@@ -13,10 +13,13 @@ services:
       # --- Optional ---
       # API token (dh_...). Needed only when authentication is enabled in Dockhand.
       DOCKHAND_TOKEN: ${DOCKHAND_TOKEN:-}
+      # The app runs as this user and group; the data folder is handed to them
+      # on start, so files in a host folder belong to this host user.
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
       TZ: ${TZ:-UTC}
     volumes:
-      # groups.json lives here. The directory must be writable by the image's
-      # non-root `app` user; a named volume works without extra steps.
+      # groups.json lives here: a named volume by default, or a host folder.
       - "${DATA_DIR:-toggler-data}:/app/data"
     healthcheck:
       # 127.0.0.1, not localhost: localhost can resolve to IPv6 ::1 in the container.

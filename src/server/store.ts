@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import type { Group, GroupInput, GroupMember } from '../shared/types.js';
@@ -52,8 +52,12 @@ export class GroupStore {
     this.filePath = path.join(dataDir, 'groups.json');
   }
 
-  /** Loads the file. A missing file means no groups; a malformed one is an error and is never overwritten. */
+  /**
+   * Checks the data directory is writable, then loads the file. A missing file
+   * means no groups; a malformed one is an error and is never overwritten.
+   */
   async load(): Promise<void> {
+    await this.assertWritable();
     let text: string;
     try {
       text = await readFile(this.filePath, 'utf8');
@@ -128,6 +132,30 @@ export class GroupStore {
     // A failed mutation must not block the ones queued after it.
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Saving writes a temp file next to groups.json and renames it, so the
+   * directory itself must be writable. Probe exactly that at startup: a
+   * permission problem then stops the app with an explanation instead of
+   * failing the first save.
+   */
+  private async assertWritable(): Promise<void> {
+    const dir = path.dirname(this.filePath);
+    const probe = path.join(dir, `.write-test.${process.pid}.${randomUUID()}`);
+    try {
+      await mkdir(dir, { recursive: true });
+      await writeFile(probe, '');
+      await rm(probe);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code ?? 'error';
+      const user = typeof process.getuid === 'function' ? ` by uid ${process.getuid()} gid ${process.getgid?.()}` : '';
+      throw new Error(
+        `Data directory ${dir} is not writable${user} (${code}). ` +
+          'In Docker, set PUID/PGID to the owner of the mounted folder, or make the folder writable for that user.',
+        { cause: error },
+      );
+    }
   }
 
   private async writeFile(groups: Group[]): Promise<void> {

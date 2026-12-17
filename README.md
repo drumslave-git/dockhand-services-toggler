@@ -28,11 +28,12 @@ The app has no login of its own: anyone who can open it can stop containers. Kee
 | `DOCKHAND_TOKEN` | no | | Dockhand API token (`dh_…`). Needed only when Dockhand has authentication enabled. Create one in Dockhand under Profile > API tokens. |
 | `PORT` | no | `3300` | Port the app listens on (compose: host port) |
 | `DATA_DIR` | no | `/app/data` in the image, `./data` locally | Where `groups.json` is kept (compose: volume name or host path) |
+| `PUID` / `PGID` | no | `1000` / `1000` | User and group id the app runs as inside the container. With a host folder as `DATA_DIR`, set them to the folder's owner (`id <user>` on the host). |
 | `IMAGE_TAG` | no | `latest` | Compose only: image tag to run |
 
 If Dockhand runs in Docker on the same host, put both containers on one Docker network and use the Dockhand container name in `DOCKHAND_URL`.
 
-A host directory used as `DATA_DIR` must be writable by the image's non-root `app` user; the default named volume needs no setup.
+The container starts as root only to hand the data folder to `PUID:PGID`, then runs the app as that user. Files in a host folder therefore belong to that host user, whoever created the folder. If the container is started with `user:` (or `docker run --user`) instead, nothing is changed and the app exits at startup with an explanation when it cannot write to the folder.
 
 ### Storage
 

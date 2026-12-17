@@ -28,19 +28,26 @@ FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3300 \
-    DATA_DIR=/app/data
+    DATA_DIR=/app/data \
+    PUID=1000 \
+    PGID=1000
+
+# su-exec: drops from root to PUID:PGID in the entrypoint (tiny, no setuid).
+RUN apk add --no-cache su-exec
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY package.json LICENSE ./
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-# Groups are stored in /app/data/groups.json; mount a volume there.
-RUN addgroup -S app && adduser -S app -G app \
-    && mkdir -p /app/data && chown -R app:app /app/data
-USER app
+# Groups are stored in /app/data/groups.json; mount a volume or host folder
+# there. The entrypoint starts as root only to hand that directory to
+# PUID:PGID, then runs the app as that user. See docker/entrypoint.sh.
+RUN mkdir -p /app/data
 
 EXPOSE 3300
 VOLUME ["/app/data"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 
 # 127.0.0.1, not localhost: localhost can resolve to IPv6 ::1 in the container.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \

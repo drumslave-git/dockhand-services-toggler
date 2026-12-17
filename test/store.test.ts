@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -55,6 +55,19 @@ describe('GroupStore', () => {
     const reloaded = new GroupStore(dir);
     await reloaded.load();
     expect(reloaded.list()).toHaveLength(10);
+  });
+
+  it('fails on load, not on the first save, when the data directory cannot be written', async () => {
+    const blocker = path.join(dir, 'not-a-directory');
+    await writeFile(blocker, '');
+    await expect(new GroupStore(path.join(blocker, 'data')).load()).rejects.toThrow(
+      /Data directory .* is not writable .*PUID\/PGID/,
+    );
+  });
+
+  it('leaves no probe file behind after the startup check', async () => {
+    await new GroupStore(dir).load();
+    expect(await readdir(dir)).toEqual([]);
   });
 
   it('refuses to load a malformed file instead of overwriting it', async () => {
