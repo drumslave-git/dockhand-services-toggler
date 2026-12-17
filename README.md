@@ -98,6 +98,12 @@ The image is pushed with the repository's `GITHUB_TOKEN`; no secrets are needed.
 
 All requests are made by the server; the browser never talks to Dockhand and never sees the token.
 
-## Author
+## License
 
-Heorhii Tyslenko
+Copyright (C) 2026 Heorhii Tyslenko
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The full text is in [LICENSE](LICENSE).

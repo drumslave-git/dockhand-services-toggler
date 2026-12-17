@@ -32,7 +32,7 @@ ENV NODE_ENV=production \
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
-COPY package.json ./
+COPY package.json LICENSE ./
 
 # Groups are stored in /app/data/groups.json; mount a volume there.
 RUN addgroup -S app && adduser -S app -G app \

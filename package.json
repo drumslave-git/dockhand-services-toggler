@@ -4,6 +4,11 @@
   "private": true,
   "description": "Web GUI to start and stop groups of containers through the Dockhand API",
   "author": "Heorhii Tyslenko",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drumslave-git/dockhand-services-toggler.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
